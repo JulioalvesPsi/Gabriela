@@ -1,5 +1,8 @@
 const ACCESS_KEY='gabriela_family_access_v1';
 let directConnected=false;
+let syncAgain=false;
+let lastSync='';
+let syncIssue='';
 
 function getAccessCode(){
   try{return localStorage.getItem(ACCESS_KEY)||''}catch{return''}
@@ -26,7 +29,7 @@ renderCloudState=function(){
     syncState.textContent='conectada';
     sbSync.classList.remove('hidden');
   }else{
-    cloudBadge.textContent=navigator.onLine?'Conectando à nuvem':'Sem internet';
+    cloudBadge.textContent=!getAccessCode()?'Nuvem não autorizada':navigator.onLine?(syncIssue?'Falha na nuvem':'Conectando à nuvem'):'Sem internet';
     cloudBadge.className='cloudBadge offline';
     syncState.textContent=navigator.onLine?'conectando':'offline';
     sbSync.classList.add('hidden');
@@ -34,7 +37,8 @@ renderCloudState=function(){
 };
 
 syncCloud=async function(showMessage=true){
-  if(!sb||syncBusy)return;
+  if(!sb)return;
+  if(syncBusy){syncAgain=true;return;}
   const accessCode=getAccessCode();
   if(!accessCode){
     directConnected=false;
@@ -49,7 +53,7 @@ syncCloud=async function(showMessage=true){
     const words=db.words.map(w=>({word:w.w,source:w.source||'manual'}));
     const attempts=[];
     db.words.forEach(w=>w.history.forEach(h=>{
-      if(!h.synced)attempts.push({
+      attempts.push({
         event_id:h.eventId,
         word:w.w,
         result:h.result,
@@ -101,7 +105,10 @@ syncCloud=async function(showMessage=true){
       localEvents.add(r.event_id);
     });
 
-    db.words.forEach(w=>w.history.forEach(h=>h.synced=true));
+    const confirmed=new Set((payload.attempts||[]).map(r=>r.event_id));
+    db.words.forEach(w=>{w.history.forEach(h=>{h.synced=confirmed.has(h.eventId)});w.history.sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.eventId).localeCompare(String(b.eventId)));});
+    lastSync=new Date().toLocaleString('pt-BR');
+    syncIssue='';
 
     if(payload.settings){
       db.settings.caseMode=payload.settings.case_mode==='upper'?'upper':'lower';
@@ -111,13 +118,15 @@ syncCloud=async function(showMessage=true){
     directConnected=true;
     persist();
     render();
-    if(showMessage)cloudMsg.textContent='Sincronização concluída.';
+    cloudMsg.textContent='Última sincronização: '+lastSync;
   }catch(e){
     directConnected=false;
     renderCloudState();
-    cloudMsg.textContent='Falha ao sincronizar. Os dados continuam salvos neste aparelho. '+(e.message||'');
+    syncIssue='Falha ao sincronizar. Dados preservados neste aparelho. '+(e.message||'');
+    cloudMsg.textContent=syncIssue;
   }finally{
     syncBusy=false;
+    if(syncAgain){syncAgain=false;setTimeout(()=>syncCloud(false),0);}
   }
 };
 
@@ -149,5 +158,9 @@ async function connectAutomatically(){
 window.addEventListener('online',()=>syncCloud(false));
 window.addEventListener('offline',()=>renderCloudState());
 
+document.querySelectorAll('[data-view]').forEach(t=>t.addEventListener('click',()=>syncCloud(true)));
+window.addEventListener('focus',()=>syncCloud(false));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncCloud(false)});
+setInterval(()=>{if(!document.hidden&&navigator.onLine)syncCloud(false)},30000);
 hideOldLoginUi();
 connectAutomatically();

@@ -38,11 +38,7 @@ function normalize(raw){let base=raw&&Array.isArray(raw.words)?raw:fresh();base.
 function load(){for(const key of [K,'gabriela_leitura_github_v2','gabriela_leitura_github_v1','gabriela_github_v1','gabriela_leitura_v3','gabriela_leitura_v2','gabriela_leitura_v1']){try{let x=localStorage.getItem(key);if(x)return normalize(JSON.parse(x))}catch(e){}}return fresh()}
 const HISTORY_RESET_KEY='gabriela_history_reset_20260929';
 let db=load();
-if(localStorage.getItem(HISTORY_RESET_KEY)!=='1'){
-  db.words.forEach(w=>w.history=[]);
-  localStorage.setItem(K,JSON.stringify(db));
-  localStorage.setItem(HISTORY_RESET_KEY,'1');
-}
+// Historical reset retired: never erase existing reading records on startup.
 let bank=[],queue=[],i=0,ok=0,no=0,score=0,shownAt=0,hintTimer=null,sessionTimes=[],vq=[],vi=0,vShownAt=0,vHintTimer=null,sort={col:'difficulty',dir:'desc'};
 let sb=null,sbUser=null,syncBusy=false;
 function persist(){localStorage.setItem(K,JSON.stringify(db))}
@@ -118,4 +114,4 @@ exportBtn.onclick=()=>{let blob=new Blob([JSON.stringify(db,null,2)],{type:'appl
 document.querySelectorAll('[data-view]').forEach(t=>t.onclick=()=>{document.querySelectorAll('[data-view]').forEach(x=>x.classList.remove('active'));t.classList.add('active');document.querySelectorAll('.view').forEach(v=>v.classList.add('hidden'));document.getElementById(t.dataset.view).classList.remove('hidden')});
 sbSave.onclick=()=>{setCloudConfig(sbUrl.value,sbKey.value);initSupabase();cloudMsg.textContent='Conexão salva neste aparelho.'};sbLogin.onclick=cloudLogin;sbSignup.onclick=cloudSignup;sbLogout.onclick=cloudLogout;sbSync.onclick=()=>syncCloud(true);
 window.addEventListener('online',()=>{if(sbUser)syncCloud(false)});
-loadBank(false);initSupabase();render();
+loadBank(false);render();
